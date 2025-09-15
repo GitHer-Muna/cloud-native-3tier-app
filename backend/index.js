@@ -15,7 +15,21 @@ const pool = new Pool({
   port: process.env.PGPORT ? Number(process.env.PGPORT) : 5432,
 });
 
-app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
+// Health check endpoints for Kubernetes
+app.get('/api/health', (_req, res) => res.json({ status: 'ok', timestamp: new Date().toISOString() }));
+
+app.get('/api/health/ready', async (_req, res) => {
+  try {
+    await pool.query('SELECT 1');
+    res.json({ status: 'ready', database: 'connected' });
+  } catch (err) {
+    res.status(503).json({ status: 'not ready', database: 'disconnected', error: err.message });
+  }
+});
+
+app.get('/api/health/live', (_req, res) => {
+  res.json({ status: 'alive', uptime: process.uptime() });
+});
 
 app.get('/api/users', async (_req, res) => {
   try {
@@ -40,6 +54,14 @@ app.post('/api/users', async (req, res) => {
     console.error('Error inserting user', err);
     res.status(500).json({ error: 'db error' });
   }
+});
+
+// Graceful shutdown handling
+process.on('SIGTERM', () => {
+  console.log('Received SIGTERM, shutting down gracefully...');
+  pool.end(() => {
+    process.exit(0);
+  });
 });
 
 const port = process.env.PORT ? Number(process.env.PORT) : 5000;

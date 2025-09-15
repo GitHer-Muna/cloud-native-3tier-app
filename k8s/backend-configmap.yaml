@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-config
+  namespace: 3tier-app
+data:
+  PGHOST: "postgres-service"
+  PGPORT: "5432"
+  PGDATABASE: "appdb"
+  PORT: "5000"
